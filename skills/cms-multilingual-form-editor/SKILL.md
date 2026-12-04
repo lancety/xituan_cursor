@@ -1,6 +1,6 @@
 ---
 name: cms-multilingual-form-editor
-description: Multilingual object fields in CMS Ant Design forms (MultilingualInput/tempFields/FormData + backend validation via multilingualUtil). Use when implementing multilingual fields in entity editors (title/description/body/name, etc.) and when handling lang + Accept-Language behavior.
+description: Multilingual object fields in CMS Ant Design forms (MultilingualInput/tempFields/FormData + backend validation via multilingualUtil). Use when implementing multilingual fields in entity editors (title/description/body/name, etc.), the CMS translate button, and lang + Accept-Language behavior.
 ---
 
 # CMS multilingual form editor
@@ -43,6 +43,18 @@ description: Multilingual object fields in CMS Ant Design forms (MultilingualInp
 
 Reference doc:
 - `xituan_agent/devGuide/Multilingual-FormData-Validation-System.md`
+
+## AI empty-slot translate
+
+Use this when adding or changing the CMS 「翻译」 button. Full contract: `xituan_agent/devGuide/ai/multilingual-ai-assist.md` （表单多语言翻译）.
+
+- Call `FORM_MULTILINGUAL_TRANSLATE` before the existing create/save. Do not change the CRUD body.
+- Fill only empty, unlocked locales. No preview confirm.
+- Catalog fields (product name/description, news, offer, preorder) read `form-field-constraint.util.ts`. Do not add `ingredient`.
+- Every mounted multilingual metadata field is included. Pass `categoryId`. The server overwrites client `maxChars` / `minChars` from the effective schema. Do not store prompt hints for those fields.
+- Do not set native `maxLength` on CMS `MultilingualInput`.
+- If a newly filled hidden locale exceeds its cms or schema max, expand that panel before `validateFields`. A failed validate must not call CRUD.
+- Prompt sources and requirements stay in separate sections. User text is `Source data`, not a writing brief.
 
 ## Anti-patterns to avoid
 

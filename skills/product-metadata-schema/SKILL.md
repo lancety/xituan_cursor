@@ -5,7 +5,7 @@ description: >-
   and platform parent/child templates, per-merchant-parent bindings, merged effective schema,
   jsonKey vs platform ref, enums, migration wizard states, schemaVersion and LRU-then-Redis
   cache, and OpenSearch prep. Use when implementing product metadata, category-bound schemas,
-  CMS dynamic metadata, print entityFields, validation APIs, migrations, or search facets.
+  CMS dynamic metadata, form-rule merge, print entityFields, validation APIs, migrations, or search facets.
 ---
 
 # Product metadata schema (xituan)
@@ -63,7 +63,7 @@ Participation depends on what is bound; default **layer order**:
 - **Same key may repeat across layers** to express **child overrides parent**; **all definitions for that key in the merge stack must share the same `value_type`**—else **hard error** (e.g. `PRODUCT_METADATA_SCHEMA_TYPE_CONFLICT`), never silent coercion.
 - **Platform write-time**: ancestor saves run **descendant closure scan** so a **later parent key** cannot introduce a **type mismatch** with existing child rows (framework §4.3).
 - **Published definitions**: **`storage_key` and `value_type` immutable**; change → **new row + migration/wizard** (framework §6).
-- **Merchant overlay** of same key only when **types match** (and merge rules allow overlay for non-type fields—document `required` merge in Phase 3).
+- **Merchant overlay** of same key only when **types match**. Form-rule merge is in **Form validation rules** below. Display name, visibility, and enum options are not locked by those rules.
 
 ---
 
@@ -78,7 +78,7 @@ Input: **`merchantId`**, product **`categoryId`** (leaf subcategory typical).
    - If **both** bound → apply **priority merge** above.
 3. **Merchant layer**: merge merchant parent then merchant child attribute rows (child adds/overlays per rules).
 4. **Ref expand**: rows with **`platform_attribute_id`** take **type / enum / canonical validation** from the platform attribute; **merchant must not change `value_type`**. Display names: respect **`label_locked_to_platform`** vs merchant `display_name` override.
-5. Emit **effective schema** for CMS + validator + `entityFields`: each field exposes at least **`jsonKey`**, **`value_type`**, `required`, labels, enum `allowedValues`, **`platformAttributeId`** (optional), and—when sourced from platform rows—**`platformTemplateStatus`** (`ACTIVE` | **`RETIRED`** | **`REPLACED`**) plus **`replacementJsonKey`** when **`REPLACED`** (see **Merchant suppress vs platform template status** below).
+5. Emit **effective schema** for CMS + validator + `entityFields`: each field exposes at least **`jsonKey`**, **`value_type`**, `required`, optional **`formRules`**, labels, enum `allowedValues`, **`platformAttributeId`** (optional), and—when sourced from platform rows—**`platformTemplateStatus`** (`ACTIVE` | **`RETIRED`** | **`REPLACED`**) plus **`replacementJsonKey`** when **`REPLACED`** (see **Merchant suppress vs platform template status** below). `entityFields` copies `formRules` onto `metadata.*` fields. Product edit and save reuse this result; they do not fetch the schema again.
 
 **`EXISTS` fallback (merchant definition rows)**
 
@@ -86,6 +86,36 @@ Input: **`merchantId`**, product **`categoryId`** (leaf subcategory typical).
 - Once merchant saves definitions for that category path, **`EXISTS` merchant rows** win (fork / customize path).
 
 ---
+
+## Form validation rules
+
+Ordinary product fields (`name`, `description`, and the news / offer / preorder catalog) stay on `form-field-constraint.util.ts`. Metadata keys are not in that catalog. Do not special-case `ingredient`.
+
+Rule values live on the attribute row: nullable `min_chars`, `max_chars`, `pattern`, `min_value`, `max_value`, `step_value`. Platform also has seven `*_merchant_can_change` booleans, all default false and unread. There is no UI to flip them.
+
+| Value type | Members |
+|------------|---------|
+| `STRING`, `MULTILINGUAL` | `minChars`, `maxChars`, `pattern` |
+| `NUMBER` | `min`, `max`, `step` |
+| All types | existing `required` |
+
+Unset members mean no limit. Do not default a missing max to 255. `step` drives the CMS number input only. The server checks `required`, min/max, minChars/maxChars, and pattern.
+
+Merge (`metadataFormRulesUtil.applyLayer`, mode chosen in `product-metadata-schema.service.ts`):
+
+| Mode | When | Result |
+|------|------|--------|
+| `inherit` | Platform layers, and a merchant-owned key | `required` is OR. A null rule member keeps the earlier value; a set member replaces it. |
+| `lock` | Category still platform-bound, row has `platform_attribute_id`, origin is not `UNBIND_COPY`, and a platform field for that key already exists | Keep the platform `required` and form rules. Merchant column values stay but are not merged. |
+| `replace` | `UNBIND_COPY` | Use the merchant row, including empty members (empty means no limit). |
+
+CMS and platform editors share `MetadataAttributeFormFields` group 「表单校验」. While platform-bound, CMS disables that group and shows 「来自平台，当前不能修改」. CMS save rejects a submitted `formRules` that differs from the platform field (`PRODUCT_METADATA_INVALID`, details `form_rules_locked`). A body that omits `formRules` does not fail the attribute save and does not change the rule columns. Merchant app `CategoryMetadataAttributeEditScreen` uses the same group: locked rows show the effective platform values and submit them; merchant-owned and `UNBIND_COPY` rows edit and submit `formRules`.
+
+Product save passes previous metadata into `assertMetadataMatchesSchema`. Unchanged string, locale, or number is not rejected for min, max, or pattern. A changed value over `maxChars` is `FORM_FIELD_TEXT_TOO_LONG`. Type and required failures stay `PRODUCT_METADATA_INVALID`.
+
+Unbind copy writes the effective rules onto the new merchant row. Existing `MANUAL` / `OVERLAY` / `UNBIND_COPY` rows keep their rule columns. Same-source rebind still deletes that source's `UNBIND_COPY` row; the copied rules go with the row. No extra confirm dialog. Detail: [`metadata-category-ownership-binding.md`](../../../xituan_agent/devGuide/metadata-category-ownership-binding.md).
+
+Mounted multilingual metadata fields are translated with the product form. The translate API loads the effective schema by `categoryId` and overwrites client `maxChars` / `minChars`. Dynamic fields have no stored prompt hints. `maxChars` set and `<= 255` selects short plain text; otherwise long plain text. Name and description stay on the catalog. See [`multilingual-ai-assist.md`](../../../xituan_agent/devGuide/ai/multilingual-ai-assist.md).
 
 ## Values vs keys (critical)
 
@@ -186,7 +216,7 @@ Input: **`merchantId`**, product **`categoryId`** (leaf subcategory typical).
 
 1. First bind to a platform template **must open migration wizard**—**no “bind and skip mapping.”**
 2. If **manual mapping** or **blocking conflicts** (e.g. **type mismatch**) remain → stay **`BOUND_NO_MAP`** until resolved for strict paths (`entityFields`, merge).
-3. While **`BOUND_NO_MAP`**: **do not block product save** by default; **degrade global enum facets** per product decision; **ENUM diffs**: **prompt + auto-map** in Phase 3 (not primary hard-block); **required** mismatches: **Phase 3 must ship explicit merge rule + detection** (phased plan P3-3; framework §5.3).
+3. While **`BOUND_NO_MAP`**: **do not block product save** by default; **degrade global enum facets** per product decision; **ENUM diffs**: **prompt + auto-map** in Phase 3 (not primary hard-block). Bound overlay `required` and form rules follow **Form validation rules** (`lock`). That is separate from the migration-wizard required policy.
 4. **Merchant children do not store platform ids.** Parent bind and unbind clear descendants’ `platform_domain_id`, `platform_category_id`, and set `binding_status` to `UNBOUND`. Effective schema reads platform ids from the binding root only. See [`metadata-category-inheritance`](../metadata-category-inheritance/SKILL.md).
 
 **Artifacts**
