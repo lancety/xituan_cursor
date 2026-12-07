@@ -29,7 +29,7 @@ Metro reload does **not** apply native config-plugin changes.
 | Var | Value |
 |-----|--------|
 | `ANDROID_HOME` / `ANDROID_SDK_ROOT` | `C:\Users\lance\AppData\Local\Android\Sdk` |
-| `JAVA_HOME` | `C:\Program Files\Microsoft\jdk-17.0.20.101-hotspot` |
+| `JAVA_HOME` | `C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot` |
 
 ## Agent constraints
 
