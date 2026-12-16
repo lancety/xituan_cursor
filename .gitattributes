@@ -1,0 +1,2 @@
+# Shell scripts must stay LF so bash runs them on Windows (core.autocrlf=true would convert to CRLF).
+*.sh text eol=lf
