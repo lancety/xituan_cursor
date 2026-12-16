@@ -12,7 +12,7 @@ todos:
     content: backend：chat 已接上，并按 Platform 助手 AUD 单价扣同一份额度（0 不扣，不加量比例）。用量脚本已执行
     status: completed
   - id: mcp-manifest
-    content: 已有 GET /assistant/tools 与 POST /assistant/tools/call。传输层后置
+    content: 清单与聊天共用注册表。MCP 传输已接上 POST /api/mcp 和 OAuth。GET/POST /assistant/tools 仍是 CMS 登录下的同形 HTTP
     status: completed
   - id: cms-assistant-ui
     content: CMS 已按 2026-12-16 反馈改过指代、20 条列表、分类产品数、空话题、顶栏和使用说明截图。仍等你在 CMS 上确认
@@ -41,7 +41,7 @@ isProject: false
 
 ## 实现反馈（2026-12-16）
 
-下面几条按已经落地的 CMS 助手改口。和后文冲突时，以本节为准。
+下面几条按已经落地的 CMS 助手改口。和后文冲突时，以更晚的「实现反馈」为准。
 
 - 当前打开的对象只在用户说出「这个」「本」加对象、「该页」加对象时才限定。没有这类指代时，不按当前页收窄。这是给解析模型的理解规则，不在服务端用中英文关键字做前门。
 - 「有产品的分类」是分类列表，不是当前产品缺了某个属性。列表请求不说「该对象上没有这个属性」。`ask` 只用于成分、描述这类写在对象上的资料。
@@ -49,7 +49,14 @@ isProject: false
 - 一次列出至少 20 条。聊天卡片末尾有「加载更多」，用同一份查询取下一页，不再调模型。名称分不清时仍最多 3 条，没有加载更多。
 - 没有内容的话题不写成「新聊天」。顶栏不显示「助手」。空话题的选择框占位是「AI助理新对话」。新聊天按钮前有加号。右侧「说明」最多两个字，和主菜单「使用说明 / AI助理」打开同一页。
 - 使用说明截图用亮色，宽不超过 500px，长按内容。说明页只写 S3 相对路径 `user_guide/<菜单>/image/<内容>_<6位数字>.png`。本地目录 `xituan_agent/user_guide/` 不进 git。AI 助理两张已在 dev：`user_guide/ai_assistant/image/assistant_panel_184726.png`、`user_guide/ai_assistant/image/category_cards_593014.png`。生产要等明确部署，再从 dev 复制。
-- 模型没有会话记忆。每次送当前话题最近 6 对，合计不超过 2 万字，再加上新的一句。历史保留当时的回复文字，即使那一轮有卡片。
+- 模型没有会话记忆。历史保留当时的回复文字，即使那一轮有卡片。轮次上限见 2026-12-17。
+
+## 实现反馈（2026-12-17）
+
+- CMS 聊天在 `Accept: text/event-stream` 时先推卡片，再推一句回复。商家 App 仍读整段 JSON。一次最多收下 40 轮；最近 6 轮保持结构化，用来认「第二个」；更早的收成不超过 2000 字的笔记，不能拿来点卡片。
+- MCP 传输已接上。`POST /api/mcp` 做 `initialize`、`tools/list`、`tools/call`、`ping`。发现文档在 `/.well-known/oauth-protected-resource` 和 `/.well-known/oauth-authorization-server`。授权把浏览器转到 CMS `/oauth/mcp`，已登录用户确认后换令牌。访问令牌 1 小时，刷新令牌 14 天，都用现有 `JWT_SECRET` 签名，受众是 MCP 自己的地址，范围 `assistant_read`。CMS 登录令牌不能调用。没有第二把钥匙，也没有新表。授权码 60 秒内可重复使用，刷新旧令牌不会作废。对外结果带 `display` 和 `data`，不带 `navigation`。语音、唤醒、聊天和叫法写入不在这个面。没有用官方 SDK。
+- 订单分零售 `REGULAR`、预定活动 `PREORDER`、团购活动 `OFFER`。没说种类、也没点明某一个活动时，先问要查哪一种，不用当前打开的页面。说了种类但没点名活动，数这一种的全部。点了活动名、卡片或「这个」，只数那一个活动。用户用任何语言表示三种都要时，由解析模型设 `allKinds`，三种各数一张，服务端不匹配词表。计数沿用活动订单页的默认状态，不含已送达、已取消、已过期。
+- 客户只查本店 `user_client_merchants`。可以按昵称列出客户，或读一位客户最近一张订单上的收货人、收货电话、收货地址。不读账户登录手机，不读账户邮箱，不查 `/api/admin/users`。客户姓名不代替订单种类。微信商户端客户列表仍会返回账户手机；助理不走那条。
 
 ## 目标与边界
 
@@ -280,7 +287,7 @@ ASR 只负责把语音变成文字，并按词表提高按库内名称说出时�
   1. HTTP agent（App 用）
   2. 一份 **MCP tool manifest**（JSON）+ 内部 `callTool(name, args, ctx)`  
   3. 可选薄封装：后续加 `@modelcontextprotocol/sdk` 的 Streamable HTTP/SSE server 时只做 transport，不重写业务
-- **不在第一期**接外部 AI 平台聊天客户端。
+- 2026-12-17：清单与聊天共用 `callAssistantTool`。`GET/POST /assistant/tools` 仍是 CMS 登录下的普通 HTTP。标准 MCP 传输和 OAuth 已另接在 `POST /api/mcp`，细节见上面的实现反馈。外部平台的聊天界面仍不在第一期。
 
 共享类型放 [`xituan_codebase`](xituan_backend/submodules/xituan_codebase)（如 `typing_api/ai-assistant.*`），供 App 解析 `display` / `navigation`。
 

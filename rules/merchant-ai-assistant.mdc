@@ -1,0 +1,15 @@
+---
+description: Merchant AI assistant must not match request text with keywords from one language. Use when changing assistant parse, prompts, chat, runners, or tools.
+globs: xituan_backend/src/domains/ai/**/*,xituan_cms/src/components/assistant/**/*,xituan_agent/devGuide/ai/**/*
+alwaysApply: false
+---
+
+# 商户 AI 助理
+
+不能用具体某种语言的关键词来过滤请求里的文本 match。
+
+意图、订单种类、指代和「三种都要」由解析模型理解，写成结构化字段（如 `command`、`mode`、`allKinds`、`customerName`）。服务端不要用正则、`includes` 或词表去判断 `message` 是不是某句中文或英文。
+
+提示词只说明含义，并写明任何语言都按这个含义填字段。不要把「全部」「all」这类说法当成唯一入口。
+
+界面上的追问仍按当前 `locale` 生成。那是回复，不是对请求原文的匹配。
