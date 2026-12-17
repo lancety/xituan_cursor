@@ -24,7 +24,7 @@ if [ -z "${AWS_ACCESS_KEY_ID:-}" ] && [ -f "$ENV_FILE" ]; then
   unset AWS_PROFILE
 fi
 
-mapfile -t REFERENCED < <(grep -RhoE 'user_guide/[a-z0-9_]+/image/[a-z0-9_]+\.(png|jpe?g|webp)' "$PAGES" 2>/dev/null | sort -u)
+mapfile -t REFERENCED < <(grep -RhoE 'user_guide/[a-z0-9_]+/image/([a-z]{2}/)?[a-z0-9_]+\.(png|jpe?g|webp)' "$PAGES" 2>/dev/null | sort -u)
 
 echo "说明页引用 ${#REFERENCED[@]} 个 s3 相对路径"
 echo "1 检查 s3 孤儿文件"

@@ -13,7 +13,12 @@ Light-mode interface shots for CMS 使用说明 pages. Do not upload to S3 unles
 
 ## Page
 
-Every 使用说明 page has a table of contents after the title. Each item is an in-page link to that section heading. Give each section a stable `id`, and set `scroll-margin-top` so the sticky CMS header does not cover the heading.
+Every 使用说明 page has a table of contents after the title card. The contents are a jump strip. They are not another topic section.
+
+- Do not put the contents inside the title card, and do not wrap them in the Card used for a topic section.
+- Do not give the contents a section heading or a numbered body list. A short label plus inline links is enough. The label is the existing `tocTitle` string.
+- Use the shared class `cms-guide-toc` so the strip stays visually distinct from topic sections.
+- Each link jumps to that section's stable `id`. Set `scroll-margin-top` on the section so the sticky CMS header does not cover the heading.
 
 The AI assistant 支持功能 section explains two kinds of utterance. Both are understood by the model. Do not present them as phrases the merchant must memorize or say exactly.
 
@@ -29,20 +34,25 @@ Examples only show a way to ask. They are not required wording, and they only il
 - Height follows the content. No fixed height. A long region may be several images stacked in the page, in reading order.
 - Capture at CSS pixel size. If the PNG is wider than 500px because of device pixel ratio, scale it down so width is `min(cssWidth, 500)`.
 - Filename: lowercase content name, underscore separators, then `_{6 digits}`. Example: `assistant_panel_184726.png`. No `_w` size variant.
-- Save under the agent repo, gitignored, matching the S3 key:
+- Save under the agent repo, gitignored, matching the S3 key. The folder after `image` is the shot set, not the CMS locale code:
 
 ```
-xituan_agent/user_guide/<menu_slug>/image/<name>_<6digits>.png
+xituan_agent/user_guide/<menu_slug>/image/<shot>/<name>_<6digits>.png
 ```
 
 `<menu_slug>` is the 使用说明 submenu in lowercase with underscores. AI 助理 is `ai_assistant`. The `image` folder is only for screenshots; other help files stay beside it later.
 
+`<shot>` is `zh` or `en`. Pick it with `cmsGuideImageUtil.shotLocale`, which calls `multilingualUtil.getLanguageVariants`. A language whose variants include `zh_cn` or `zh_tw` uses `zh`. English, Japanese, Korean, and any language not added yet use `en`. Add another shot folder only when that language has its own screenshots.
+
+Shots published before this split have no shot folder. The two AI assistant images are Chinese and stay at `user_guide/ai_assistant/image/<name>_<6digits>.png`. They are the `zh` set. A recapture replaces that key with `image/zh/<name>_<6digits>.png`. Do not show a `zh` file on an `en` page.
+
 ## Page reference
 
-The guide page stores the S3 key as a string literal, then displays it with `cmsImageUtil.getContentUrl`. Do not prepend a host in the source.
+The guide page stores one S3 key per shot set, then displays the key for the current UI language with `cmsImageUtil.getContentUrl`. Do not prepend a host in the source. Omit the image when that shot set has no file.
 
 ```tsx
-const ASSISTANT_PANEL = 'user_guide/ai_assistant/image/assistant_panel_184726.png';
+const shot = cmsGuideImageUtil.shotLocale(language);
+const imagePath = GUIDE_IMAGES[section]?.[shot];
 ```
 
 Those literals are the checklist for the sync script: referenced keys must match objects under `s3://xituan-dev/user_guide/`. Extra S3 objects are orphans. Missing objects are uploaded from the local folder.
