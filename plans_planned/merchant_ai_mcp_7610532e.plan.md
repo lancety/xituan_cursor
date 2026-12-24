@@ -1,6 +1,6 @@
 ---
 name: Merchant AI MCP
-overview: 【planned】CMS 只读助手已落地：文字查询、按住说话、浏览器唤醒、按静音切段的流式转写。商家 App 已有文字助手和用量页；按住说话、唤醒和系统快捷方式还没做。商户启用语言与套餐语言上限不在本计划实施。
+overview: 【planned】CMS 只读助手已落地。商家 App 先发打字、按住说话、手动流式，不听唤醒词。之后再加：打开流式后才听唤醒词，方便开流式后不拿手机用纯语音对话。商户启用语言与套餐语言上限不在本计划实施。
 todos:
   - id: codebase-contract
     content: xituan_codebase：助手 chat/tool envelope、navigation、epAiUseCase 新用例类型
@@ -18,10 +18,13 @@ todos:
     content: CMS 文字助手、按住说话、浏览器唤醒和切段流式已接上。仍等你在 CMS 上确认
     status: pending
   - id: merchant-app-ui-nav
-    content: 商家 App 已有文字助手、结果卡和前往，订阅页已有用量和加购。按住说话、唤醒和系统快捷方式还没做
-    status: pending
+    content: 商家 App 已有文字助手、结果卡和前往，订阅页已有用量和加购
+    status: completed
   - id: voice-stt
-    content: 商家 App 前台唤醒、按住说话/流式、系统快捷方式。排在 CMS 语音之后
+    content: 先发商家 App：打字、按住说话、手动流式。本版不听唤醒词
+    status: pending
+  - id: stream-gated-wake
+    content: 之后才做：打开流式后才听唤醒词；空闲退回只听唤醒词；关掉流式后彻底静默。方便开流式后不拿手机用纯语音对话
     status: pending
   - id: entity-link
     content: backend：商品和活动名闭集打分。叫法存在 merchant.product_name_aliases，按 merchant_id HASH 50 分区。认可后才写入
@@ -56,6 +59,14 @@ isProject: false
 - CMS 聊天在 `Accept: text/event-stream` 时先推卡片，再推一句回复。商家 App 仍读整段 JSON。一次最多收下 40 轮；最近 6 轮保持结构化，用来认「第二个」；更早的收成不超过 2000 字的笔记，不能拿来点卡片。
 - MCP 传输已接上。`POST /api/mcp` 做 `initialize`、`tools/list`、`tools/call`、`ping`。发现文档在 `/.well-known/oauth-protected-resource` 和 `/.well-known/oauth-authorization-server`。授权把浏览器转到 CMS `/oauth/mcp`，已登录用户确认后换令牌。访问令牌 1 小时，刷新令牌 14 天，都用现有 `JWT_SECRET` 签名，受众是 MCP 自己的地址，范围 `assistant_read`。CMS 登录令牌不能调用。没有第二把钥匙，也没有新表。授权码 60 秒内可重复使用，刷新旧令牌不会作废。对外结果带 `display` 和 `data`，不带 `navigation`。语音、唤醒、聊天和叫法写入不在这个面。没有用官方 SDK。
 - 订单分零售 `REGULAR`、预定活动 `PREORDER`、团购活动 `OFFER`。没说种类、也没点明某一个活动时，先问要查哪一种，不用当前打开的页面。说了种类但没点名活动，数这一种的全部。点了活动名、卡片或「这个」，只数那一个活动。用户用任何语言表示三种都要时，由解析模型设 `allKinds`，三种各数一张，服务端不匹配词表。没点明状态时，统计排除已删除、已取消、已过期，已送达计入。卡片写明排除了什么。
+
+## 实现反馈（2026-12-21）
+
+下面按当前决定改口。和后文冲突时，以本节为准。
+
+- 商家 App 先发不带唤醒词。输入是打字、按住说话、手动流式。打开流式后持续听并转写；约 12 秒无交互关掉流式并停麦。
+- 之后再加流式会话里的唤醒：只有打开流式后才听唤醒词。长时间无交互退回只听唤醒词，流式保持开着，界面写明在等唤醒词。关掉流式后唤醒词也不听，麦克风完全关掉。目的是商户打开流式后可以不拿手机，用纯语音继续问助理。
+- CMS 仍可在打开助理后听唤醒词，和 App 先发版分开。
 
 ## 实现反馈（2026-12-20）
 

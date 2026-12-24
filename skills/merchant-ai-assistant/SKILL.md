@@ -9,7 +9,7 @@ description: >-
 
 # 商户 AI 助理
 
-规则：`.cursor/rules/merchant-ai-assistant.mdc`。行为说明：`xituan_agent/devGuide/ai/merchant-assistant-read-tools.md`。
+规则：`.cursor/rules/merchant-ai-assistant.mdc`。行为说明：`xituan_agent/devGuide/ai/merchant-assistant-read-tools.md`。语音开麦和唤醒差异见 `.cursor/skills/ai-assistant-voice/SKILL.md`。
 
 ## 请求原文
 
