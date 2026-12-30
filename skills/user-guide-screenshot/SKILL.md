@@ -29,10 +29,16 @@ Examples only show a way to ask. They are not required wording, and they only il
 
 ## Capture
 
-- Theme is light (`data-theme=light`). Switch before shooting.
+- Theme is light (`data-theme=light`). Switch before shooting. Emulate `prefers-color-scheme: light` so Tailwind `dark:` does not follow the OS.
 - Default image width is **500px**. Use a narrower width when the UI is narrower (the assistant column is about 400–490px). Do not scale up to 500.
 - Height follows the content. No fixed height. A long region may be several images stacked in the page, in reading order.
-- Capture at CSS pixel size. If the PNG is wider than 500px because of device pixel ratio, scale it down so width is `min(cssWidth, 500)`.
+- **1:1 pixel ratio.** One CSS pixel is one PNG pixel. Set the capture viewport to the target width (normally **500**), `deviceScaleFactor: 1`, and `mobile: true`. CMS lists and forms must already be in the mobile responsive layout (`max-width: 767px` cards), not a desktop table. Clip the region, then save that PNG as-is.
+- Do **not** open a desktop viewport (for example 1280 or 1440), capture the wide layout, then shrink the PNG to 500. A 500px file can still be a scaled copy: type is small and blurry. File width alone is not proof of 1:1.
+- Do **not** capture at `deviceScaleFactor` 2 and then resize down to 500. Do not crop a slice of a desktop table that still shows the sider and cut-off columns.
+- Do **not** save the editor or browser screenshot file as the help PNG. Those files can use the tab device pixel ratio (for example 1.5) and come out wider than the CSS viewport. Capture with CDP `Page.captureScreenshot` (`clip.scale: 1`, `fromSurface: true`, `captureBeyondViewport: false`) after the 500px mobile viewport is set.
+- After save, check the PNG header: width must equal the CSS clip width (normally 500, or the narrower panel width). If width is larger, discard it and recapture; do not resize. If the shot still shows a desktop table, sider, or horizontal scrollbar of scaled-down columns, recapture in the 500px mobile viewport.
+- Open the saved PNG at its own pixel size. Body text and button labels must be readable at 1:1, like a phone-width CMS card. If labels look like a shrunk desktop page, the shot is invalid even when the header says 500.
+- Capture the current viewport. Do not use a full-page capture that repeats the sticky header. Crop empty space below the content; do not scale. A tall clip that repeats the sticky header is invalid.
 - Filename: lowercase content name, underscore separators, then `_{6 digits}`. Example: `assistant_panel_184726.png`. No `_w` size variant.
 - Save under the agent repo, gitignored, matching the S3 key. The folder after `image` is the shot set, not the CMS locale code:
 

@@ -41,6 +41,7 @@ Cover the points that stop a merchant mid-task, for example a required prior obj
 对于冗长的操作，某些不容易 follow 的点如果是关于界面的，可以添加合适的截图进去。
 
 - Capture light mode. Default width 500px. Do not scale a narrower panel up to 500.
+- Follow `.cursor/skills/user-guide-screenshot/SKILL.md` capture rules: 500px mobile responsive viewport, `deviceScaleFactor: 1`, PNG width equals CSS width. Do not shrink a desktop screenshot to 500.
 - Save under `xituan_agent/help_local/<locale>/<articleId>/image/zh/` and reference `help/<locale>/<articleId>/image/zh/<name>_<6digits>.png`.
 - Add a shot when the merchant must find a control, read a disabled status, or fill a field whose meaning is not obvious from the label. Do not screenshot every section.
 
